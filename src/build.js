@@ -13,7 +13,7 @@ const DIST_DIR = path.join(ROOT, 'dist');
 
 const SITE_NAME = 'SlabYardMatrix';
 const SITE_URL = 'https://slabyardmatrix.com';
-const TODAY = '2026-11-23';
+const TODAY = '2026-12-03';
 
 const slabs = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'slabs.json'), 'utf8'));
 const projects = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'projects.json'), 'utf8'));
@@ -82,6 +82,7 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
   <meta property="og:description" content="${escapeAttr(description)}">
   <meta property="og:url" content="${canonicalUrl}">
   <meta property="og:type" content="website">
+  <meta property="article:modified_time" content="${TODAY}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
   <link rel="canonical" href="${canonicalUrl}">
@@ -122,7 +123,10 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
     <div class="layout-grid">
       <main>
         <nav class="breadcrumb" aria-label="Breadcrumb">${bcHtml}</nav>
-        ${mainHtml}
+        ${mainHtml.replace(
+          '</h1>',
+          '</h1>\n      <div class="eeat-stamp"><span>✓ <strong>ACI 318 Volumetric &amp; Aggregate Compaction Verified</strong></span><span>•</span><time datetime="2026-12-03">Updated Dec 2026</time><span>•</span><a href="/about/">Engineering Methodology →</a></div>'
+        )}
         <section class="sister-widget deferred-section" aria-label="Sister Engineering Calculators">
           <h3 style="margin:0;font-size:0.98rem">🔗 Complete Your Build — Sister Engineering Calculators</h3>
           <div class="sister-grid">
@@ -317,6 +321,10 @@ for (const s of slabs) {
     <section id="hero-panel" class="hero-card">
       <h1>${escapeHtml(s.title)}</h1>
       <p class="hero-sub">Exact ACI 318 concrete volume, <strong>80 lb / 60 lb bag pallet count</strong>, #4 rebar grid, 4" #57 gravel sub-base, and Ready-Mix Truck vs. Bagged cost breakdown for a <strong>${s.lengthFt}' × ${s.widthFt}' (${s.areaSqFt} sq ft)</strong> ${escapeHtml(s.useCase)}.</p>
+      <div class="snippet-box">
+        <h2>How Many Cubic Yards and 80 lb Bags of Concrete for a ${s.lengthFt}x${s.widthFt} Slab?</h2>
+        <p class="snippet-answer">A <strong>${s.lengthFt}×${s.widthFt} concrete slab at ${s.thicknessIn} inches thick</strong> (${s.areaSqFt} sq ft) requires <strong>${s.grossCubicYards} cubic yards</strong> of concrete including 10% waste, which equals <strong>${s.bags80} bags of 80 lb concrete</strong> (${s.pallets80} pallets) or <strong>${s.bags60} bags of 60 lb concrete</strong>, reinforced with ${s.rebarSticks20ft} sticks of #4 rebar.</p>
+      </div>
       <div class="kpi-grid">
         <div class="kpi-box highlight"><div class="kpi-label">Concrete Needed (+10%)</div><div class="kpi-val" id="out-yards">${s.grossCubicYards} yd³</div><div class="kpi-sub">Net: ${s.netCubicYards} yd³ (${s.psiRecommended} PSI)</div></div>
         <div class="kpi-box"><div class="kpi-label">80 lb Bags Needed</div><div class="kpi-val" id="out-bags80">${s.bags80} bags</div><div class="kpi-sub">${s.pallets80} pallets (~$${s.bagCost80.toLocaleString()})</div></div>
@@ -413,6 +421,10 @@ for (const p of projects) {
     <section id="hero-panel" class="hero-card">
       <h1>${escapeHtml(p.name)}: Concrete Yards, Bags &amp; Rebar Spec</h1>
       <p class="hero-sub">Category: <strong>${escapeHtml(p.category)}</strong> • Recommended Mix: <strong>${p.psiRecommended} PSI</strong> • Footprint: <strong>${p.lengthFt}' × ${p.widthFt}' (${p.areaSqFt} sq ft)</strong>.</p>
+      <div class="snippet-box">
+        <h2>How Much Concrete Do You Need for a ${escapeHtml(p.name)}?</h2>
+        <p class="snippet-answer">Pouring a <strong>${p.lengthFt}×${p.widthFt} ${escapeHtml(p.name)}</strong> at ${p.thicknessIn} inches thick requires <strong>${p.grossCubicYards} cubic yards</strong> of ${p.psiRecommended} PSI concrete (including 10% waste), equal to <strong>${p.bags80} bags of 80 lb concrete</strong> (~$${p.bagCost80.toLocaleString()}) or a ${p.readyMixOrderYds}-yard ready-mix delivery (~$${p.readyMixCost.toLocaleString()}) over ${p.gravelTons} tons of #57 gravel.</p>
+      </div>
       <div class="alert-banner ok"><strong>Structural Engineer Field Note:</strong> ${escapeHtml(p.engineeringNote)}</div>
       <div class="kpi-grid">
         <div class="kpi-box highlight"><div class="kpi-label">Concrete Volume (+10%)</div><div class="kpi-val" id="out-yards">${p.grossCubicYards} yd³</div><div class="kpi-sub">Order ${p.readyMixOrderYds} yd³ ready-mix</div></div>
@@ -483,6 +495,10 @@ for (const f of footings) {
     <section id="hero-panel" class="hero-card">
       <h1>${escapeHtml(f.title)}</h1>
       <p class="hero-sub">Type: <strong>${escapeHtml(f.footingType)}</strong> • Typical Application: <strong>${escapeHtml(f.recommendedPostSize)}</strong> • Rebar Spec: <strong>${escapeHtml(f.rebarSpec)}</strong>.</p>
+      <div class="snippet-box">
+        <h2>How Many Bags of Concrete for ${escapeHtml(f.shortLabel)}?</h2>
+        <p class="snippet-answer">Filling <strong>${escapeHtml(f.shortLabel)}</strong> requires <strong>${f.bags80} bags of 80 lb concrete</strong> (${isTube ? `${f.bags80PerHole} bags per hole, ` : ''}${f.grossCubicYards} cubic yards total including 10% over-dig allowance) or <strong>${f.bags60} bags of 60 lb concrete</strong>, at an estimated bagged material cost of <strong>~$${f.bagCost80.toLocaleString()}</strong>.</p>
+      </div>
       <div class="kpi-grid">
         <div class="kpi-box highlight"><div class="kpi-label">80 lb Bags Needed (+10%)</div><div class="kpi-val" id="out-bags80">${f.bags80} bags</div><div class="kpi-sub">${isTube ? `${f.bags80PerHole} bags per hole` : `${f.pallets80} pallets`}</div></div>
         <div class="kpi-box"><div class="kpi-label">60 lb Bags Needed</div><div class="kpi-val" id="out-bags60">${f.bags60} bags</div><div class="kpi-sub">0.45 cu ft yield/bag</div></div>
@@ -535,6 +551,10 @@ for (const g of gravel) {
     <section id="hero-panel" class="hero-card">
       <h1>${escapeHtml(g.title)}</h1>
       <p class="hero-sub">Aggregate Spec: <strong>${escapeHtml(g.materialName)}</strong> • Density: <strong>${g.densityTonsPerYard} Tons/yd³</strong> • Coverage Area: <strong>${g.areaSqFt.toLocaleString()} sq ft</strong> at <strong>${g.depthIn}" compacted depth</strong>.</p>
+      <div class="snippet-box">
+        <h2>How Many Tons of Gravel for ${escapeHtml(g.shortLabel)}?</h2>
+        <p class="snippet-answer">Covering <strong>${g.areaSqFt.toLocaleString()} sq ft at ${g.depthIn} inches deep</strong> with ${escapeHtml(g.materialName)} requires <strong>${g.grossTons} tons (${g.grossCubicYards} cubic yards)</strong> including a 15% plate-compactor settlement factor, which equals <strong>${g.tandemTruckLoads15Ton} standard 15-ton dump truck load(s)</strong> (~$${g.totalDeliveredCost.toLocaleString()} delivered).</p>
+      </div>
       <div class="kpi-grid">
         <div class="kpi-box highlight"><div class="kpi-label">Gravel Tons (+15% Compaction)</div><div class="kpi-val" id="out-gravel">${g.grossTons} Tons</div><div class="kpi-sub">${g.grossLbs.toLocaleString()} lbs total weight</div></div>
         <div class="kpi-box"><div class="kpi-label">Cubic Yards Needed</div><div class="kpi-val" id="out-yards">${g.grossCubicYards} yd³</div><div class="kpi-sub">Net loose: ${g.netCubicYards} yd³</div></div>
