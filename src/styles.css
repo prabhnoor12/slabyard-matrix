@@ -124,6 +124,7 @@ a:hover { text-decoration: underline; }
   .sidebar-col { display: none; }
 }
 
+.ad-slot:empty { display: none; }
 .ad-slot {
   background: var(--surface-alt); border: 1px dashed var(--border);
   border-radius: 10px; display: flex; flex-direction: column;

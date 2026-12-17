@@ -13,7 +13,7 @@ const DIST_DIR = path.join(ROOT, 'dist');
 
 const SITE_NAME = 'SlabYardMatrix';
 const SITE_URL = 'https://slabyardmatrix.com';
-const TODAY = '2026-12-03';
+const TODAY = '2026-12-17';
 
 const slabs = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'slabs.json'), 'utf8'));
 const projects = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'projects.json'), 'utf8'));
@@ -33,14 +33,15 @@ const JS_PATH = `/assets/app.${jsHash}.js`;
 fs.writeFileSync(path.join(DIST_DIR, `assets/styles.${cssHash}.css`), cssRaw);
 fs.writeFileSync(path.join(DIST_DIR, `assets/app.${jsHash}.js`), jsRaw);
 
-// Build global quick-jump datalist
+// Externalize global quick-jump JSON (lazy-hydrated on search focus)
 const allSearchEntries = [
   ...slabs.map(s => ({ label: s.shortLabel, url: `/slabs/${s.slug}/` })),
   ...projects.map(p => ({ label: p.name, url: `/projects/${p.slug}/` })),
   ...footings.map(f => ({ label: f.shortLabel, url: `/footings/${f.slug}/` })),
   ...gravel.map(g => ({ label: g.shortLabel, url: `/gravel/${g.slug}/` }))
 ];
-const DATALIST_HTML = `<datalist id="slab-pages-list">${allSearchEntries.map(e => `<option value="${escapeAttr(e.label)}" data-url="${e.url}"></option>`).join('')}</datalist>`;
+fs.writeFileSync(path.join(DIST_DIR, 'assets/slabs-jump.json'), JSON.stringify(allSearchEntries));
+const DATALIST_HTML = `<datalist id="slab-pages-list"></datalist>`;
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -57,7 +58,7 @@ function writePage(relPath, html) {
 
 const sitemapUrls = [];
 
-function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGraph, mainHtml, sidebarLinks }) {
+function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGraph, mainHtml, sidebarLinks, noindex = false }) {
   const canonicalUrl = `${SITE_URL}${canonicalPath}`;
   if (!canonicalPath.includes('404')) sitemapUrls.push(canonicalUrl);
 
@@ -82,7 +83,7 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
   <meta property="og:description" content="${escapeAttr(description)}">
   <meta property="og:url" content="${canonicalUrl}">
   <meta property="og:type" content="website">
-  <meta property="article:modified_time" content="${TODAY}">
+  <meta property="article:modified_time" content="${TODAY}">${noindex ? '\n  <meta name="robots" content="noindex">' : ''}
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
   <link rel="canonical" href="${canonicalUrl}">
@@ -116,16 +117,14 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
   </header>
 
   <div class="container">
-    <div class="ad-slot ad-leaderboard" data-refresh="true" aria-label="Advertisement">
-      <span>Display Ad Slot — 728×90 Leaderboard (Home Depot / Lowe's / Concrete Ready-Mix)</span>
-    </div>
+    <div class="ad-slot ad-leaderboard" data-ad-slot="top-leaderboard" aria-hidden="true"></div>
 
     <div class="layout-grid">
       <main>
         <nav class="breadcrumb" aria-label="Breadcrumb">${bcHtml}</nav>
         ${mainHtml.replace(
           '</h1>',
-          '</h1>\n      <div class="eeat-stamp"><span>✓ <strong>ACI 318 Volumetric &amp; Aggregate Compaction Verified</strong></span><span>•</span><time datetime="2026-12-03">Updated Dec 2026</time><span>•</span><a href="/about/">Engineering Methodology →</a></div>'
+          `</h1>\n      <div class="eeat-stamp"><span>✓ <strong>ACI 318 Volumetric &amp; Aggregate Compaction Verified</strong></span><span>•</span><time datetime="${TODAY}">Updated Dec 2026</time><span>•</span><a href="/about/">Engineering Methodology →</a></div>`
         )}
         <section class="sister-widget deferred-section" aria-label="Sister Engineering Calculators">
           <h3 style="margin:0;font-size:0.98rem">🔗 Complete Your Build — Sister Engineering Calculators</h3>
@@ -137,9 +136,7 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
         </section>
       </main>
       <aside class="sidebar-col">
-        <div class="ad-slot ad-sidebar" data-refresh="true" aria-label="Sidebar Advertisement">
-          <span>Sticky 300×600 High-RPM Display Ad Slot<br>(Concrete Trucks, Mixers &amp; Rebar Suppliers)</span>
-        </div>
+        <div class="ad-slot ad-sidebar" data-ad-slot="sidebar-skyscraper" aria-hidden="true"></div>
         <div class="card" style="margin-top:16px">
           <h3 style="margin-top:0;font-size:1rem">Popular Dimension Shortcuts</h3>
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -174,7 +171,6 @@ function renderLayout({ title, description, canonicalPath, breadcrumbs, jsonLdGr
     <div id="binder-items-list"></div>
   </aside>
 
-  <div class="ad-mobile-sticky" aria-label="Mobile Sticky Ad">Mobile Adhesion Ad Unit (320×50) — Zero CLS</div>
   <script src="${JS_PATH}" defer></script>
 </body>
 </html>`;
@@ -355,9 +351,7 @@ for (const s of slabs) {
       ${renderAffiliateCards('slab', s.bags80, s.rebarSticks20ft, s.gravelTons)}
     </section>
 
-    <div class="ad-slot ad-incontent" data-refresh="true" aria-label="In-Content Advertisement">
-      <span>In-Content Display Ad Unit (336×280 / Responsive)</span>
-    </div>
+    <div class="ad-slot ad-incontent" data-ad-slot="incontent-1" aria-hidden="true"></div>
 
     <section class="card deferred-section" id="material-bom">
       <h2 style="margin-top:0">${s.lengthFt}×${s.widthFt} Slab Thickness Comparison Matrix (4" vs 5" vs 6" vs 8")</h2>
@@ -388,7 +382,7 @@ for (const s of slabs) {
     </section>`;
 
   const html = renderLayout({
-    title: `${s.lengthFt}x${s.widthFt} Concrete Slab Calculator (${s.thicknessIn}" Thick) [Yards, Bags & Cost]`,
+    title: `${s.lengthFt}x${s.widthFt} ${s.hasThickenedEdge ? 'Monolithic ' : ''}Concrete Slab Calculator (${s.thicknessIn}" Thick) [Yards, Bags & Cost]`,
     description: `Pouring a ${s.lengthFt}x${s.widthFt} ${s.variantType}? Compare 80lb bag pallets (~$${s.bagCost80.toLocaleString()}) vs Ready-Mix Truck (~$${s.readyMixCost.toLocaleString()} w/ short-load fee), exact cubic yards & #4 rebar →`,
     canonicalPath: url,
     breadcrumbs: [{ name: 'Home', url: '/' }, { name: 'Concrete Slabs', url: '/#slabs' }, { name: s.shortLabel, url }],
@@ -456,7 +450,7 @@ for (const p of projects) {
       ${renderAffiliateCards('slab', p.bags80, p.rebarSticks20ft, p.gravelTons)}
     </section>
 
-    <div class="ad-slot ad-incontent" data-refresh="true" aria-label="In-Content Advertisement"><span>In-Content Display Ad Unit (336×280)</span></div>
+    <div class="ad-slot ad-incontent" data-ad-slot="incontent-2" aria-hidden="true"></div>
 
     <section class="card deferred-section" id="material-bom">
       <h2 style="margin-top:0">Related ${escapeHtml(p.category)} Concrete Projects</h2>
@@ -519,7 +513,7 @@ for (const f of footings) {
       ${renderAffiliateCards('footing', f.bags80, 8, 1)}
     </section>
 
-    <div class="ad-slot ad-incontent" data-refresh="true" aria-label="In-Content Advertisement"><span>In-Content Display Ad Unit (336×280)</span></div>
+    <div class="ad-slot ad-incontent" data-ad-slot="incontent-2" aria-hidden="true"></div>
 
     <section class="card deferred-section" id="material-bom">
       <h2 style="margin-top:0">Related Sonotube &amp; Footing Calculators</h2>
@@ -586,7 +580,7 @@ for (const g of gravel) {
       ${renderAffiliateCards('gravel', 0, 0, g.grossTons)}
     </section>
 
-    <div class="ad-slot ad-incontent" data-refresh="true" aria-label="In-Content Advertisement"><span>In-Content Display Ad Unit (336×280)</span></div>
+    <div class="ad-slot ad-incontent" data-ad-slot="incontent-2" aria-hidden="true"></div>
 
     <section class="card deferred-section" id="gravel-checklist">
       <h2 style="margin-top:0">Related Driveway &amp; Sub-Base Gravel Calculators</h2>
@@ -643,30 +637,30 @@ const homeMain = `
   </section>
 
   <section class="card deferred-section" id="slabs">
-    <h2 style="margin-top:0">Popular Concrete Slab Dimensions (84 Pages)</h2>
+    <h2 style="margin-top:0">All Concrete Slab Dimensions (${slabs.length} Pages)</h2>
     <div class="link-grid">
-      ${slabs.filter(s => s.thicknessIn === 4 && !s.hasThickenedEdge).map(s => `<a class="link-chip" href="/slabs/${s.slug}/">${escapeHtml(s.shortLabel)}<small>${s.grossCubicYards} yd³ • ${s.bags80} bags</small></a>`).join('')}
+      ${slabs.map(s => `<a class="link-chip" href="/slabs/${s.slug}/">${escapeHtml(s.shortLabel)}<small>${s.grossCubicYards} yd³ • ${s.bags80} bags</small></a>`).join('')}
     </div>
   </section>
 
   <section class="card deferred-section" id="projects">
-    <h2 style="margin-top:0">Garage, RV Pad, Hot Tub &amp; Pole Barn Concrete Guides (52 Pages)</h2>
+    <h2 style="margin-top:0">Garage, RV Pad, Hot Tub &amp; Pole Barn Concrete Guides (${projects.length} Pages)</h2>
     <div class="link-grid">
-      ${projects.slice(0, 24).map(p => `<a class="link-chip" href="/projects/${p.slug}/">${escapeHtml(p.name)}<small>${p.grossCubicYards} yd³ • ${p.psiRecommended} PSI</small></a>`).join('')}
+      ${projects.map(p => `<a class="link-chip" href="/projects/${p.slug}/">${escapeHtml(p.name)}<small>${p.grossCubicYards} yd³ • ${p.psiRecommended} PSI</small></a>`).join('')}
     </div>
   </section>
 
   <section class="card deferred-section" id="footings">
-    <h2 style="margin-top:0">Sonotube Deck Piers &amp; Continuous Strip Footings (60 Pages)</h2>
+    <h2 style="margin-top:0">Sonotube Deck Piers &amp; Continuous Strip Footings (${footings.length} Pages)</h2>
     <div class="link-grid">
-      ${footings.slice(0, 24).map(f => `<a class="link-chip" href="/footings/${f.slug}/">${escapeHtml(f.shortLabel)}<small>${f.bags80} × 80 lb bags • ${f.grossCubicYards} yd³</small></a>`).join('')}
+      ${footings.map(f => `<a class="link-chip" href="/footings/${f.slug}/">${escapeHtml(f.shortLabel)}<small>${f.bags80} × 80 lb bags • ${f.grossCubicYards} yd³</small></a>`).join('')}
     </div>
   </section>
 
   <section class="card deferred-section" id="gravel">
-    <h2 style="margin-top:0">Driveway Gravel, #57 Stone &amp; Sub-Base Tonnage (40 Pages)</h2>
+    <h2 style="margin-top:0">Driveway Gravel, #57 Stone &amp; Sub-Base Tonnage (${gravel.length} Pages)</h2>
     <div class="link-grid">
-      ${gravel.slice(0, 24).map(g => `<a class="link-chip" href="/gravel/${g.slug}/">${escapeHtml(g.shortLabel)}<small>${g.grossTons} Tons • ${g.grossCubicYards} yd³</small></a>`).join('')}
+      ${gravel.map(g => `<a class="link-chip" href="/gravel/${g.slug}/">${escapeHtml(g.shortLabel)}<small>${g.grossTons} Tons • ${g.grossCubicYards} yd³</small></a>`).join('')}
     </div>
   </section>`;
 
@@ -709,20 +703,21 @@ writePage('404.html', renderLayout({
   breadcrumbs: [{ name: 'Home', url: '/' }, { name: '404', url: '/404.html' }],
   jsonLdGraph: [{ '@type': 'WebPage', name: '404 Not Found' }],
   mainHtml: `<section id="hero-panel" class="hero-card"><h1>404 — Dimension Not Found</h1><p>Use the search bar above or return to the <a href="/">SlabYardMatrix Master Calculator</a>.</p></section>`,
-  sidebarLinks: defaultSidebar
+  sidebarLinks: defaultSidebar,
+  noindex: true
 }));
 
 // Sitemap, robots.txt, ads.txt, Cloudflare Headers/Redirects/Wrangler fallback
-const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls.map(u => `  <url><loc>${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`;
+const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...new Set(sitemapUrls)].map(u => `  <url><loc>${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}\n</urlset>\n`;
 writePage('sitemap.xml', sitemapXml);
-writePage('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+writePage('robots.txt', `User-agent: *\nAllow: /\nDisallow: /*?*\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 writePage('ads.txt', `# Replace pub-0000000000000000 with your Google AdSense Publisher ID\ngoogle.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0\n`);
 writePage('favicon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0f172a"/><rect x="4" y="4" width="56" height="56" rx="10" fill="none" stroke="#d97706" stroke-width="3"/><text x="32" y="42" text-anchor="middle" fill="#fbbf24" font-family="monospace,sans-serif" font-size="22" font-weight="900">YD³</text></svg>`);
 writePage('manifest.json', JSON.stringify({ name: 'SlabYardMatrix — Concrete Cubic Yards, Bags & Gravel Calculator', short_name: 'SlabYard', start_url: '/', display: 'standalone', background_color: '#0f172a', theme_color: '#d97706', icons: [{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2));
 writePage('_headers', `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n`);
 writePage('_redirects', `/index.html / 301\n`);
 writePage('.assetsignore', `wrangler.jsonc\nsrc/\n`);
-writePage('wrangler.jsonc', JSON.stringify({ name: 'slabyard-matrix', compatibility_date: '2025-09-27', assets: { directory: './', not_found_handling: '404-page' } }, null, 2));
+writePage('wrangler.jsonc', JSON.stringify({ name: 'slabyard-matrix', compatibility_date: '2025-09-27', assets: { directory: './', html_handling: 'force-trailing-slash', not_found_handling: '404-page' } }, null, 2));
 writePage('src/build.js', `console.log('[SlabYardMatrix] Pre-built static dist assets ready for Cloudflare deployment.');\n`);
 
 console.log(`[SlabYardMatrix SSG] Built ${sitemapUrls.length} static HTML pages (+ 404.html) in dist/!`);

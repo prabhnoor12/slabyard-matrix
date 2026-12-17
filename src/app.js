@@ -22,19 +22,39 @@
     });
   }
 
-  // 2. Global Quick-Jump Search Bar (<search> + <datalist>)
+  // 2. Global Quick-Jump Search Bar (Lazy JSON Hydration)
   const jumpInput = document.getElementById('quick-jump');
-  if (jumpInput) {
-    jumpInput.addEventListener('change', () => {
+  const jumpList = document.getElementById('slab-pages-list');
+  if (jumpInput && jumpList) {
+    const urlMap = new Map();
+    let loadPromise = null;
+    const ensureLoaded = () => {
+      if (loadPromise || urlMap.size > 0) return loadPromise || Promise.resolve();
+      loadPromise = fetch('/assets/slabs-jump.json')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((items) => {
+          const frag = document.createDocumentFragment();
+          for (const it of items) {
+            if (!it || !it.label || !it.url) continue;
+            const opt = document.createElement('option');
+            opt.value = it.label;
+            opt.dataset.url = it.url;
+            frag.appendChild(opt);
+            urlMap.set(it.label, it.url);
+          }
+          jumpList.appendChild(frag);
+        })
+        .catch(() => {});
+      return loadPromise;
+    };
+    const tryJump = () => {
       const val = jumpInput.value.trim();
-      const opts = document.querySelectorAll('#slab-pages-list option');
-      for (const opt of opts) {
-        if (opt.value === val && opt.dataset.url) {
-          window.location.href = opt.dataset.url;
-          return;
-        }
-      }
-    });
+      if (urlMap.has(val)) window.location.href = urlMap.get(val);
+    };
+    jumpInput.addEventListener('focus', ensureLoaded, { once: true });
+    jumpInput.addEventListener('pointerdown', ensureLoaded, { once: true });
+    jumpInput.addEventListener('input', () => ensureLoaded().then(tryJump));
+    jumpInput.addEventListener('change', tryJump);
   }
 
   // 3. Interactive Concrete & Gravel Calculator Widget
